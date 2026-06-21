@@ -161,3 +161,14 @@ cython_debug/
 
 .ruff_cache/
 *.zip
+# ===== CS336 项目特定：数据集与训练产出 =====
+data/
+*.pt
+*.pth
+checkpoints/
+*.ckpt
+*.npy
+*.bin
+vocab*.json
+merges*.txt
+wandb/
