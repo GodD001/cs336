@@ -14,7 +14,7 @@ def run_tinystories_benchmark():
     # 执行训练
     # 执行训练
     vocab, merges = sol.train_bpe(
-        input_path=r"C:\Users\lcd001\OneDrive\Desktop\python\assignment1-basics\data\TinyStoriesV2-GPT4-train.txt", 
+        input_path=r"D:\python\assignment1-basics\data\owt_train.txt", 
         vocab_size=10000, 
         special_tokens=["<|endoftext|>"]
     )
