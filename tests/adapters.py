@@ -112,8 +112,8 @@ def run_scaled_dot_product_attention(
     Returns:
         Float[Tensor, " ... queries d_v"]: Output of SDPA
     """
-    raise NotImplementedError
-
+    from cs336_basics.scaled_dot_product_attention import scaled_dot_product_attention  # 你的实现路径
+    return scaled_dot_product_attention(Q, K, V, mask=mask)
 
 def run_multihead_self_attention(
     d_model: int,
@@ -146,7 +146,14 @@ def run_multihead_self_attention(
         Float[Tensor, " ... sequence_length d_model"]: Tensor with the output of running your optimized, batched multi-headed attention
         implementation with the given QKV projection weights and input features.
     """
-    raise NotImplementedError
+    from cs336_basics.multihead_self_attention import MultiHeadSelfAttention  # 路径按实际改
+
+    mha = MultiHeadSelfAttention(d_model=d_model, num_heads=num_heads, rope=None)
+    mha.q_proj.W.data = q_proj_weight        # ← .W 换成你的参数名
+    mha.k_proj.W.data = k_proj_weight
+    mha.v_proj.W.data = v_proj_weight
+    mha.output_proj.W.data = o_proj_weight
+    return mha(in_features)
 
 
 def run_multihead_self_attention_with_rope(
@@ -186,7 +193,19 @@ def run_multihead_self_attention_with_rope(
         Float[Tensor, " ... sequence_length d_model"]: Tensor with the output of running your optimized, batched multi-headed attention
         implementation with the given QKV projection weights and input features.
     """
-    raise NotImplementedError
+    from cs336_basics.multihead_self_attention import MultiHeadSelfAttention
+    from cs336_basics.rope import RotaryPositionalEmbedding
+
+    d_k = d_model // num_heads
+    rope = RotaryPositionalEmbedding(
+        theta=theta, d_k=d_k, max_seq_len=max_seq_len, device=in_features.device
+    )
+    mha = MultiHeadSelfAttention(d_model=d_model, num_heads=num_heads, rope=rope)
+    mha.q_proj.W.data = q_proj_weight        # ← .W 换成你的参数名
+    mha.k_proj.W.data = k_proj_weight
+    mha.v_proj.W.data = v_proj_weight
+    mha.output_proj.W.data = o_proj_weight
+    return mha(in_features, token_positions=token_positions)
 
 
 def run_rope(
@@ -208,8 +227,10 @@ def run_rope(
     Returns:
         Float[Tensor, " ... sequence_length d_k"]: Tensor with RoPEd input.
     """
-    raise NotImplementedError
-
+    from cs336_basics.rope import RotaryPositionalEmbedding
+    rope = RotaryPositionalEmbedding(theta=theta, d_k=d_k, max_seq_len=max_seq_len,
+                                     device=in_query_or_key.device)
+    return rope(in_query_or_key, token_positions)
 
 def run_transformer_block(
     d_model: int,
@@ -441,7 +462,8 @@ def run_softmax(in_features: Float[Tensor, " ..."], dim: int) -> Float[Tensor, "
         Float[Tensor, "..."]: Tensor of with the same shape as `in_features` with the output of
         softmax normalizing the specified `dim`.
     """
-    raise NotImplementedError
+    from cs336_basics.softmax import softmax   # 按你实际的文件路径调整
+    return softmax(in_features, dim)
 
 
 def run_cross_entropy(
