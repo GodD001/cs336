@@ -301,8 +301,45 @@ def run_transformer_block(
     Returns:
         Float[Tensor, "batch sequence_length d_model"] Tensor with the output of
         running the Transformer block on the input features while using RoPE.
+    
     """
-    raise NotImplementedError
+    from cs336_basics.transformer_block import TransformerBlock
+    
+    block = TransformerBlock(
+        d_model=d_model,
+        num_heads=num_heads,
+        d_ff=d_ff,
+        max_seq_len=max_seq_len,
+        theta=theta,
+    )
+    block = block.to(device=in_features.device, dtype=in_features.dtype)
+
+    # ---- key 重命名:reference 的命名 -> 你的命名 ----
+    # reference: attn.q_proj.weight / ffn.w1.weight / ln1.weight ...
+    # 你的实现: Linear 参数叫 .W;RMSNorm 参数名如果不是 weight,在这里一起改
+    def rename(k: str) -> str:
+        if k.startswith(("ln1.", "ln2.")):
+            # 如果你的 RMSNorm 参数叫 weight 就原样返回;
+            # 如果叫 g / gain,改成: return k.replace(".weight", ".g")
+            return k
+        # 其余都是 Linear(q/k/v/output_proj, ffn.w1/w2/w3): .weight -> .W
+        return k.removesuffix(".weight") + ".W"
+
+    state_dict = {
+        rename(k): v.to(device=in_features.device, dtype=in_features.dtype)
+        for k, v in weights.items()
+    }
+
+    # ---- 用 strict 加载,但先排除 rope 的 buffer ----
+    # rope 的 cos/sin 是 persistent buffer 的话会出现在 state_dict 里但不在 weights 里,
+    # 这属于"预期内的 missing",其他任何 missing/unexpected 都说明映射错了
+    result = block.load_state_dict(state_dict, strict=False)
+    unexpected = result.unexpected_keys
+    missing = [k for k in result.missing_keys if "rope" not in k]
+    assert not missing, f"这些权重没加载进去: {missing}"
+    assert not unexpected, f"这些 key 模型里不存在: {unexpected}"
+
+    return block(in_features)
 
 
 def run_transformer_lm(
@@ -384,8 +421,43 @@ def run_transformer_lm(
         Float[Tensor, "batch_size sequence_length vocab_size"]: Tensor with the predicted unnormalized
         next-word distribution for each token.
     """
-    raise NotImplementedError
+    from cs336_basics.transformer_lm import TransformerLM
 
+    transformer_lm = TransformerLM(
+        vocab_size=vocab_size,
+        context_length=context_length,
+        d_model=d_model,
+        num_layers=num_layers,
+        num_heads=num_heads,
+        d_ff=d_ff,
+        theta=rope_theta,
+    )
+
+    own_keys = set(transformer_lm.state_dict().keys())
+
+    remapped = {}
+    for k, v in weights.items():
+        if not k.endswith(".weight"):
+            raise ValueError(f"Unexpected key format: {k}")
+
+        prefix = k[: -len(".weight")]
+
+        if prefix + ".weight" in own_keys:
+            new_k = prefix + ".weight"
+        elif prefix + ".W" in own_keys:
+            new_k = prefix + ".W"
+        else:
+            raise ValueError(
+                f"Cannot remap key: {k}. "
+                f"Tried {prefix + '.weight'} and {prefix + '.W'}, "
+                f"but neither exists in model keys."
+            )
+
+        remapped[new_k] = v  # 这一行必须跟 for 循环体同一层缩进（4 个空格），不能跟 for 本身对齐
+
+    transformer_lm.load_state_dict(remapped)
+
+    return transformer_lm(in_indices)
 
 def run_rmsnorm(
     d_model: int,
